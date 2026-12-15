@@ -510,7 +510,30 @@ function lib:ResetTSMFrameCache()
     lastTSMScan = 0
 end
 
+-- Other mailbox replacements that hide the default MailFrame (alpha 0) and
+-- draw their own window. Neither shows the Blizzard Send Mail page in a way we
+-- can rely on, so they are handled like TSM: their window is the anchor and
+-- the caller is told a replacement UI is active.
+--   Postbox: PostboxAPI.GetMailWindow() returns its window while it is up at
+--            a mailbox (nil in its offline preview).
+--   PadMail: global PadMailPanel; hidden when the player switches back to the
+--            Blizzard UI, which then shows MailFrame again.
+local function FindReplacementMailFrame()
+    if PostboxAPI and PostboxAPI.GetMailWindow then
+        local ok, f = pcall(PostboxAPI.GetMailWindow)
+        if ok and f and f.IsShown and f:IsShown() then return f end
+    end
+    local pad = PadMailPanel
+    if pad and pad.IsShown and pad:IsShown() and AtMailbox() then
+        return pad
+    end
+end
+
 function lib:GetMailFrame()
+    local replacement = FindReplacementMailFrame()
+    if replacement then
+        return replacement, true
+    end
     local tsmFrame, tsmVisible = FindTSMMailFrame()
     if tsmVisible then
         -- If the frame couldn't be located, fall back to the (hidden) default
